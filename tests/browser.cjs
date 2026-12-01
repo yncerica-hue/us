@@ -13,12 +13,18 @@ else body={};
 await route.fulfill({status,json:body,headers:{'access-control-allow-origin':'*'}});}).catch(console.error);return queue;});
 await p.goto(process.env.TEST_BASE_URL||'http://localhost:4173');await p.getByLabel('Email',{exact:true}).fill(`user${n}@example.test`);await p.getByLabel('密碼（至少 8 個字元）').fill('test-password');await p.getByRole('button',{name:'登入',exact:true}).click();await p.getByLabel('你的暱稱').fill(n?'另一半':'小花');return p;}
 const a=await pageFor(0);await a.getByRole('button',{name:'建立空間',exact:true}).click();await a.getByRole('banner').waitFor();assert.equal(await a.getByLabel('雙人邀請碼').count(),0);
-await a.getByRole('button',{name:'設定',exact:true}).click();const invite=a.getByLabel('雙人邀請碼',{exact:true});await invite.waitFor();const code=await invite.inputValue();assert(await invite.evaluate(e=>e.readOnly));assert.equal(await a.locator('#cloud input').count(),0);await a.getByRole('button',{name:'帳號管理',exact:true}).waitFor();await a.getByRole('button',{name:'總覽',exact:true}).click();assert.equal(await a.getByLabel('雙人邀請碼').count(),0);
+await a.getByRole('heading',{name:'新增支出',exact:true}).waitFor();
+assert.equal(await a.locator('.subnav button').first().textContent(),'支出');
+assert(await a.locator('#cloud').isHidden());
+assert((await a.getByRole('banner').boundingBox()).height<150);
+assert((await a.getByRole('button',{name:'記一筆',exact:true}).boundingBox()).y<700);
+await a.screenshot({path:'/tmp/us-expense-mobile.png',fullPage:true});
+await a.getByRole('button',{name:'設定',exact:true}).click();assert(await a.locator('#space-settings #cloud').isVisible());await a.screenshot({path:'/tmp/us-settings-mobile.png',fullPage:true});const invite=a.getByLabel('雙人邀請碼',{exact:true});await invite.waitFor();const code=await invite.inputValue();assert(await invite.evaluate(e=>e.readOnly));assert.equal(await a.locator('#cloud input').count(),0);await a.getByRole('button',{name:'帳號管理',exact:true}).waitFor();await a.getByRole('button',{name:'總覽',exact:true}).click();assert.equal(await a.getByLabel('雙人邀請碼').count(),0);
 const b=await pageFor(1);await b.getByLabel('邀請碼（加入時填寫）').fill(code);await b.getByRole('button',{name:'加入空間',exact:true}).click();await b.getByText('另一半（我）',{exact:true}).waitFor();
 await a.getByRole('banner').getByText('另一半',{exact:true}).waitFor({timeout:12000});
 await a.getByRole('button',{name:'支出',exact:true}).click();await a.getByPlaceholder('金額',{exact:true}).fill('120');await a.getByPlaceholder('買了什麼／用途').fill('共享午餐');await a.getByRole('button',{name:'記一筆',exact:true}).click();await a.getByText('已儲存至雲端',{exact:true}).waitFor();
 await b.getByRole('button',{name:'支出',exact:true}).click();await b.getByText('共享午餐',{exact:true}).waitFor({timeout:12000});
-await b.reload();await b.getByRole('button',{name:'支出',exact:true}).click();await b.getByText('共享午餐',{exact:true}).waitFor();
+await b.reload();await b.getByRole('heading',{name:'新增支出',exact:true}).waitFor();assert(await b.locator('#cloud').isHidden());await b.getByText('共享午餐',{exact:true}).waitFor();
 // Exercise original daily, wish, and income workflows through the cloud adapter.
 await a.getByRole('button',{name:'收入',exact:true}).click();await a.getByPlaceholder('金額',{exact:true}).fill('1000');await a.getByPlaceholder('收入來源／用途').fill('薪資');await a.getByRole('button',{name:'記一筆',exact:true}).click();await a.getByText('已儲存至雲端',{exact:true}).waitFor();
 await a.getByRole('button',{name:'總覽',exact:true}).click();await a.getByText('NT$ 880',{exact:true}).waitFor();
@@ -115,7 +121,7 @@ assert.equal(await a.getByLabel('新密碼（至少 8 個字元）',{exact:true}
 assert(!JSON.stringify((await rpc(db,users[0],'get_space')).state).includes('new-test-password'));
 assert(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await a.getByRole('button',{name:'返回設定',exact:true}).click();await a.getByRole('button',{name:'帳號管理',exact:true}).waitFor();await a.reload();await a.getByRole('banner').getByText('花花（我）',{exact:true}).waitFor();
 // Log out, reject the old password, then sign in with the updated one.
-await a.getByRole('button',{name:'登出',exact:true}).click();await a.getByLabel('Email',{exact:true}).fill('user0@example.test');await a.getByLabel('密碼（至少 8 個字元）',{exact:true}).fill('test-password');await a.getByRole('button',{name:'登入',exact:true}).click();await a.getByText('Email 或密碼不正確，或信箱尚未驗證。',{exact:true}).waitFor();
+await a.getByRole('button',{name:'設定',exact:true}).click();await a.getByRole('button',{name:'登出',exact:true}).click();await a.getByLabel('Email',{exact:true}).fill('user0@example.test');await a.getByLabel('密碼（至少 8 個字元）',{exact:true}).fill('test-password');await a.getByRole('button',{name:'登入',exact:true}).click();await a.getByText('Email 或密碼不正確，或信箱尚未驗證。',{exact:true}).waitFor();
 await a.getByLabel('密碼（至少 8 個字元）',{exact:true}).fill('new-test-password');await a.getByRole('button',{name:'登入',exact:true}).click();await a.getByRole('banner').getByText('花花（我）',{exact:true}).waitFor();
 // Inject a transport failure; the app must expose backup and never claim saved.
 await b.route('**/rest/v1/rpc/save_space',r=>r.fulfill({status:500,json:{message:'test network failure'}}));

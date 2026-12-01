@@ -7,7 +7,7 @@ export async function startCloud({onReady,onUpdate,idle}){
  const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
  if(!url||!key){root.append(el('p','缺少 Supabase 設定，請依 README 設定後重新建置。'));return;}
  const client=createClient(url,key,{global:{fetch:(input,options={})=>fetch(input,{...options,signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)})}});
- let user,room,version,timer,busy=false;
+ let user,room,version,timer,busy=false,saveFailed=false;
  const errorText=e=>{
   if(e.code==='PGRST202'||e.code==='42P01')return '資料庫尚未初始化，請在 Supabase SQL Editor 執行 supabase/schema.sql。';
   if(e.message?.includes('VERSION_CONFLICT'))return '另一位成員已更新資料。為避免覆蓋，請下載這次的內容後重新載入，再補上變更。';
@@ -22,7 +22,7 @@ export async function startCloud({onReady,onUpdate,idle}){
  async function rpc(name,args){const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
  const button=(text,fn)=>{const b=el('button',text,{className:'btn',type:'button'});b.onclick=()=>run(fn);return b;};
  async function run(fn){if(busy)return;busy=true;root.querySelectorAll('button').forEach(b=>b.disabled=true);note.textContent='處理中…';try{await fn();}catch(e){note.textContent=errorText(e);}finally{busy=false;root.querySelectorAll('button').forEach(b=>b.disabled=false);}}
- function shell(title,mode='welcome'){root.className=mode;root.replaceChildren(el('div','OUR LITTLE DAYS',{className:'eyebrow'}),el('h1',title),note);}
+ function shell(title,mode='welcome'){if(mode==='welcome')document.body.insertBefore(root,app);root.hidden=false;root.className=mode;root.replaceChildren(el('div','OUR LITTLE DAYS',{className:'eyebrow'}),el('h1',title),note);}
  function input(label,type='text'){const wrap=el('label',label),i=el('input',null,{type,required:true});wrap.style.display='block';wrap.style.margin='10px 0';wrap.append(i);return [wrap,i];}
  function backup(data){const a=el('a','下載未儲存的資料');const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);a.href=u;a.download='我們的小日子-未儲存備份.json';root.append(a);a.onclick=()=>setTimeout(()=>URL.revokeObjectURL(u),1000);}
  function authScreen(){
@@ -64,6 +64,11 @@ export async function startCloud({onReady,onUpdate,idle}){
   app.hidden=nav.hidden=false;
   onReady(user.id,{
    inviteCode:data.invite_code,
+   mountSpace(container,statusContainer){
+    root.hidden=!container&&!saveFailed;
+    if(container)container.append(root);else document.body.insertBefore(root,app);
+    if(container||saveFailed)root.append(note);else if(statusContainer)statusContainer.replaceChildren(note);
+   },
    status(text){note.textContent=text;},
    async set(state){const result=await rpc('save_space',{space_id:room,expected_version:version,new_state:state});version=result.version;},
    async updateNickname(nickname){
@@ -71,7 +76,7 @@ export async function startCloud({onReady,onUpdate,idle}){
     catch(e){if(e.code==='PGRST202')throw Error('暱稱功能尚未啟用，請先在 Supabase 執行 supabase/account-management.sql。');if(e.message?.includes('VERSION_CONFLICT'))throw Error('另一位成員已更新資料，請返回設定並重新載入頁面後再試。');throw Error(errorText(e));}
    },
    async updatePassword(password){const {error}=await client.auth.updateUser({password});if(error)throw Error(errorText(error));},
-   failed(state,e){note.textContent=errorText(e)+' 本次修改尚未存入雲端。';backup(state);root.append(button('重新載入雲端資料',()=>{if(confirm('確定重新載入？未儲存修改將捨棄，請先下載備份。'))location.reload();}));}
+   failed(state,e){saveFailed=true;note.textContent=errorText(e)+' 本次修改尚未存入雲端。';backup(state);root.append(button('重新載入雲端資料',()=>{if(confirm('確定重新載入？未儲存修改將捨棄，請先下載備份。'))location.reload();}));}
   },data.state);
   timer=setInterval(async()=>{
    if(!idle()||busy||document.hidden)return;

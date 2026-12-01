@@ -41,7 +41,7 @@ function commit(){save();render()}
 window.addEventListener('beforeunload',e=>{if(saving||unsaved||accountBusy||wishSorting){e.preventDefault();e.returnValue='';}});
 function typing(){return /INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')}
 function incoming(){
-  if(accountOpen&&tab==='money'&&sub==='set'){pending=false;document.querySelector('.journal-header')?.replaceWith(header());return;}
+  if(accountOpen&&tab==='money'&&sub==='set'){pending=false;document.querySelector('.journal-header')?.replaceWith(header());ref.mountSpace(null,!saving&&!unsaved?$('#sync-status'):null);return;}
   if(typing())pending=true;else render();
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!typing()&&!wishSorting){pending=false;render()}},120));
@@ -49,8 +49,8 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pending&&!typing()&&
 function header(){
   const names=ids().map(id=>h('span',{class:'pill'},dotOf(id),nm(id)+(id===me?'（我）':'')));
   if(ready&&ids().length<2)names.push(h('span',{class:'pill mute'},'等另一半加入'));
-  return h('header',{class:'journal-header'},h('div',{class:'eyebrow'},'OUR LITTLE DAYS · 生活手帳'),h('h1',{'aria-label':'💞 我們的小日子'},'我們的小日子',h('span',{class:'title-mark','aria-hidden':'true'},' ✳︎')),h('p',{class:'intro'},'把平凡的日子，慢慢過成喜歡的樣子。'),h('div',{class:'row wrap'},names),
-    h('div',{class:'mute',style:'margin-top:6px'},saving?'儲存中，請稍候…':unsaved?'尚未儲存，請先下載備份並重新載入':ready?'一起記錄，為生活留一點餘裕。':'連線中…'));
+  return h('header',{class:'journal-header'},h('h1',{'aria-label':'💞 我們的小日子'},'我們的小日子',h('span',{class:'title-mark','aria-hidden':'true'},' ✳︎')),h('div',{class:'row wrap'},names),
+    h('div',{id:'sync-status',class:'mute'},saving?'儲存中，請稍候…':unsaved?'尚未儲存，請先下載備份並重新載入':ready?'一起記錄，為生活留一點餘裕。':'連線中…'));
 }
 function joinCard(){
   if(ids().length>=2)return h('section',{class:'sec'},'這個空間已經有兩位成員了，你目前只能瀏覽。');
@@ -58,7 +58,7 @@ function joinCard(){
   return h('section',{class:'sec'},h('h2',{},'先取個暱稱吧'),h('div',{class:'row'},n,h('button',{class:'btn',onclick:()=>{const v=n.value.trim();if(!v)return n.focus();S.members[me]=v;commit()}},'加入')));
 }
 
-let sub='sum',mon=today().slice(0,7);
+let sub='exp',mon=today().slice(0,7);
 const inM=(a,m)=>a.filter(x=>ym(x.date)===m);
 const fixedSum=()=>sum(S.cfg.fixed.filter(f=>f.on));
 const edit=(arr,id,fn)=>{const t=arr.find(i=>i.id===id);if(t&&canEdit()){fn(t);commit()}};
@@ -71,7 +71,7 @@ function calc(m){
 }
 const shiftM=n=>{const[y,m]=mon.split('-').map(Number),d=new Date(y,m-1+n,1);mon=d.getFullYear()+'-'+pad(d.getMonth()+1);render()};
 const monBar=()=>h('div',{class:'row dn'},h('button',{class:'ghost','aria-label':'上個月',onclick:()=>shiftM(-1)},'‹'),h('div',{class:'dt'},mon.replace('-','年')+'月'),h('button',{class:'ghost','aria-label':'下個月',onclick:()=>shiftM(1)},'›'));
-const SUBS=[['sum','總覽'],['exp','支出'],['inc','收入'],['yr','年度'],['set','設定']];
+const SUBS=[['exp','支出'],['sum','總覽'],['inc','收入'],['yr','年度'],['set','設定']];
 const subNav=()=>h('div',{class:'subnav','aria-label':'記帳分類'},SUBS.map(([k,t])=>h('button',{class:'ghost'+(sub===k?' on':''),onclick:()=>{sub=k;render()}},t)));
 const delBtn=fn=>h('button',{class:'x','aria-label':'刪除',onclick:()=>{if(canEdit()){fn();commit()}}},'✕');
 
@@ -150,6 +150,7 @@ function setV(){
   if(accountOpen)return accountV();
   const cn=h('input',{placeholder:'新增分類'}),fn=h('input',{placeholder:'名稱，例如：房租'}),fa=h('input',{type:'number',inputmode:'numeric',placeholder:'每月金額'});
   return h('div',{},
+    h('section',{class:'sec space-settings',id:'space-settings','aria-label':'我們的共用空間'}),
     h('section',{class:'sec settings-account'},h('h2',{},'帳號與共用空間'),
       h('button',{class:'ghost full',onclick:()=>{accountOpen=true;render()}},'帳號管理'),
       h('label',{},'雙人邀請碼',h('input',{value:ref.inviteCode,readonly:true,autocomplete:'off','aria-label':'雙人邀請碼',onfocus:ev=>ev.target.select()})),
@@ -320,6 +321,7 @@ function render(){
   const app=$('#app');app.replaceChildren(header());
   if(!ready)return;
   app.append(tab==='money'?moneyView():tab==='day'?dayView():wishView());
+  ref.mountSpace($('#space-settings'),!saving&&!unsaved?$('#sync-status'):null);
   document.querySelectorAll('#nav button').forEach(b=>{const active=b.dataset.tab===tab;b.classList.toggle('on',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
 }
 document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
