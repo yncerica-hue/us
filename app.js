@@ -71,7 +71,7 @@ function calc(m){
 }
 const shiftM=n=>{const[y,m]=mon.split('-').map(Number),d=new Date(y,m-1+n,1);mon=d.getFullYear()+'-'+pad(d.getMonth()+1);render()};
 const monBar=()=>h('div',{class:'row dn'},h('button',{class:'ghost','aria-label':'上個月',onclick:()=>shiftM(-1)},'‹'),h('div',{class:'dt'},mon.replace('-','年')+'月'),h('button',{class:'ghost','aria-label':'下個月',onclick:()=>shiftM(1)},'›'));
-const SUBS=[['exp','支出'],['sum','總覽'],['inc','收入'],['yr','年度'],['set','設定']];
+const SUBS=[['exp','支出'],['inc','收入'],['sum','總覽'],['yr','年度'],['set','設定']];
 const subNav=()=>h('div',{class:'subnav','aria-label':'記帳分類'},SUBS.map(([k,t])=>h('button',{class:'ghost'+(sub===k?' on':''),onclick:()=>{sub=k;render()}},t)));
 const delBtn=fn=>h('button',{class:'x','aria-label':'刪除',onclick:()=>{if(canEdit()){fn();commit()}}},'✕');
 
